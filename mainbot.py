@@ -44,7 +44,7 @@ MOTIVATIONS = [
 
 MENU_TEXT = (
     'Привет! 👋\n'
-    'Я учебный бот онлайн-школы. Нажмите кнопку ниже, чтобы получить расписание уроков или посмотреть полезный совет.'
+    'Я учебный бот онлайн-школы. Нажмите кнопку ниже, чтобы получить расписание уроков, посмотреть полезный совет или сыграть в мини-игру.'
 )
 
 
@@ -53,6 +53,7 @@ def build_main_keyboard() -> types.ReplyKeyboardMarkup:
     markup.add(types.KeyboardButton('Получить расписание'))
     markup.add(types.KeyboardButton('Весь график занятий'))
     markup.add(types.KeyboardButton('Полезный совет'))
+    markup.add(types.KeyboardButton('Мини-игра'))
     return markup
 
 
@@ -91,6 +92,61 @@ def get_all_schedule_text() -> str:
 def get_motivation_text() -> str:
     from random import choice
     return '💡 ' + choice(MOTIVATIONS)
+
+
+def build_game_keyboard() -> types.InlineKeyboardMarkup:
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.add(types.InlineKeyboardButton('✊ Камень', callback_data='game_rock'))
+    keyboard.add(types.InlineKeyboardButton('✋ Бумага', callback_data='game_paper'))
+    keyboard.add(types.InlineKeyboardButton('✌️ Ножницы', callback_data='game_scissors'))
+    return keyboard
+
+
+def play_rock_paper_scissors(user_choice: str) -> str:
+    from random import choice
+
+    options = {
+        'rock': '✊ Камень',
+        'paper': '✋ Бумага',
+        'scissors': '✌️ Ножницы',
+    }
+    bot_choice = choice(list(options.keys()))
+
+    if user_choice == bot_choice:
+        result = 'Ничья! Попробуйте ещё раз.'
+    elif (user_choice == 'rock' and bot_choice == 'scissors') or \
+         (user_choice == 'paper' and bot_choice == 'rock') or \
+         (user_choice == 'scissors' and bot_choice == 'paper'):
+        result = 'Поздравляем, вы выиграли! 🎉'
+    else:
+        result = 'Увы, я выиграл. Попробуйте ещё раз!'
+
+    return (
+        f'Ваш выбор: {options[user_choice]}\n'
+        f'Мой выбор: {options[bot_choice]}\n\n'
+        f'{result}'
+    )
+
+
+@bot.message_handler(func=lambda message: message.text == 'Мини-игра')
+def handle_game_start(message):
+    bot.send_message(
+        message.chat.id,
+        'Давай сыграем в Камень, Ножницы, Бумага! Выберите ваш ход:',
+        reply_markup=build_game_keyboard(),
+    )
+
+
+@bot.callback_query_handler(func=lambda call: call.data and call.data.startswith('game_'))
+def handle_game_choice(call):
+    user_move = call.data.replace('game_', '')
+    result_text = play_rock_paper_scissors(user_move)
+    bot.answer_callback_query(call.id)
+    bot.send_message(
+        call.message.chat.id,
+        result_text,
+        reply_markup=build_main_keyboard(),
+    )
 
 
 @bot.message_handler(commands=['start', 'help'])
